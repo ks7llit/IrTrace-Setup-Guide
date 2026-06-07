@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="IrTrace setup guide — connect over Bluetooth, set Wi-Fi, match the AC protocol or learn raw IR, read the LED patterns, and place the device for reliable control.">
+<title>IrTrace — Setup Guide</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@400;500;600;700;800&display=swap');
+
+  :root {
+    --bg:        #eef0f4;
+    --surface:   #ffffff;
+    --surface2:  #f7f8fa;
+    --border:    #e2e5eb;
+    --text:      #111318;
+    --muted:     #6b7280;
+    --accent:    #0052cc;
+    --accent-lt: #e8f0ff;
+    --green:     #16a34a;
+    --green-lt:  #dcfce7;
+    --red:       #dc2626;
+    --red-lt:    #fee2e2;
+    --orange:    #d97706;
+    --orange-lt: #fef3c7;
+    --purple:    #9333ea;
+    --mono:      'JetBrains Mono', monospace;
+    --sans:      'Outfit', sans-serif;
+    --r:         12px;
+    --shadow:    0 1px 3px rgba(0,0,0,.07);
+    --shadow-lg: 0 14px 34px rgba(15,23,42,.10);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: var(--sans); color: var(--text); line-height: 1.55;
+    background:
+      radial-gradient(circle at 50% -10%, rgba(0,82,204,.10), transparent 28rem),
+      var(--bg);
+    padding-bottom: 60px; overflow-x: hidden;
+  }
+
+  /* ── HEADER ─────────────────────────────────────────────── */
+  header {
+    background: rgba(255,255,255,.88); backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 20px; height: 58px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100; box-shadow: var(--shadow);
+  }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .brand-icon {
+    width: 36px; height: 36px; background: var(--accent); border-radius: 9px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .brand-icon svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .brand-name { font-family: var(--mono); font-weight: 700; font-size: .95rem; }
+  .brand-sub  { font-size: .63rem; color: var(--muted); font-family: var(--mono); }
+  .back-link {
+    display: flex; align-items: center; gap: 6px;
+    min-height: 36px; padding: 8px 14px; border: none; border-radius: 9px;
+    font-family: var(--sans); font-size: .82rem; font-weight: 600;
+    color: #fff; background: var(--accent); text-decoration: none;
+    box-shadow: 0 2px 6px rgba(0,82,204,.25); transition: all .15s;
+  }
+  .back-link:hover { background: #003fa3; }
+
+  /* ── HERO ───────────────────────────────────────────────── */
+  .hero { max-width: 660px; margin: 0 auto; padding: 32px 16px 6px; text-align: center; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 7px; margin-bottom: 14px;
+    color: var(--accent); background: var(--accent-lt); border: 1px solid #c7d9ff;
+    border-radius: 999px; padding: 6px 13px;
+    font-family: var(--mono); font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  }
+  .hero h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
+  .hero p  { color: var(--muted); font-size: 1rem; margin-top: 10px; max-width: 520px; margin-left: auto; margin-right: auto; }
+
+  .meta-strip {
+    display: flex; flex-wrap: wrap; gap: 8px; justify-content: center;
+    max-width: 660px; margin: 18px auto 0; padding: 0 16px;
+  }
+  .meta-chip {
+    display: flex; align-items: center; gap: 7px;
+    font-family: var(--mono); font-size: .7rem; font-weight: 600; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 20px; padding: 7px 13px; box-shadow: var(--shadow);
+  }
+  .meta-chip .ico { font-size: .95rem; }
+
+  /* browser banner */
+  .browser-banner {
+    max-width: 660px; margin: 16px auto 0; padding: 0 16px;
+  }
+  .browser-banner .inner {
+    display: flex; gap: 11px; align-items: flex-start;
+    background: var(--orange-lt); border: 1px solid #fde68a; color: #92400e;
+    border-radius: 11px; padding: 12px 15px; font-size: .86rem;
+  }
+  .browser-banner .ci { font-size: 1.05rem; flex-shrink: 0; }
+  .browser-banner b { font-weight: 700; }
+
+  /* ── QUICK NAV ──────────────────────────────────────────── */
+  .nav {
+    max-width: 660px; margin: 22px auto 0; padding: 0 16px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+  }
+  .nav a {
+    display: flex; align-items: center; gap: 9px;
+    font-family: var(--mono); font-size: .74rem; font-weight: 600; color: var(--text);
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    padding: 11px 13px; text-decoration: none; transition: all .15s; box-shadow: var(--shadow);
+  }
+  .nav a:hover { border-color: #b9cdfa; background: var(--accent-lt); color: var(--accent); }
+  .nav a .n {
+    width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px;
+    background: var(--accent-lt); color: var(--accent);
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .7rem;
+  }
+
+  /* ── LAYOUT ─────────────────────────────────────────────── */
+  .wrap { max-width: 660px; margin: 0 auto; padding: 24px 16px 0; display: flex; flex-direction: column; gap: 16px; }
+
+  .section-title { display: flex; align-items: center; gap: 11px; margin-top: 14px; padding: 0 2px; scroll-margin-top: 74px; }
+  .section-title .badge {
+    width: 30px; height: 30px; flex-shrink: 0; border-radius: 8px;
+    background: var(--accent); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-weight: 700; font-size: .82rem;
+  }
+  .section-title h2 { font-size: 1.15rem; font-weight: 800; line-height: 1.1; }
+  .section-title .sub { font-size: .72rem; color: var(--muted); font-family: var(--mono); }
+
+  /* ── CARD ───────────────────────────────────────────────── */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--shadow); padding: 16px 18px; }
+  .card p { font-size: .9rem; }
+  .card p + p { margin-top: 8px; }
+  .card .muted { color: var(--muted); }
+
+  .guide-photo {
+    margin: 14px 0;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    overflow: hidden;
+    background: var(--surface2);
+  }
+  .guide-photo img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .guide-photo figcaption {
+    padding: 9px 12px;
+    border-top: 1px solid var(--border);
+    font-size: .78rem;
+    color: var(--muted);
+  }
+  .guide-photo.phone-shot img {
+    width: auto;
+    max-width: 100%;
+    max-height: 520px;
+    margin: 0 auto;
+    background: var(--surface2);
+  }
+  .guide-photo + .step-do { border-top: 1px dashed var(--border); }
+
+  .step-do { display: flex; gap: 11px; align-items: flex-start; padding: 11px 0; }
+  .step-do + .step-do { border-top: 1px dashed var(--border); }
+  .step-do .dot {
+    width: 24px; height: 24px; flex-shrink: 0; border-radius: 50%;
+    background: var(--accent-lt); color: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-family: var(--mono); font-weight: 700; font-size: .72rem; margin-top: 1px;
+  }
+  .step-do .txt { font-size: .9rem; }
+  .step-do .txt b { font-weight: 700; }
+
+  .tag {
+    display: inline-block; font-family: var(--mono); font-size: .7rem; font-weight: 700;
+    padding: 2px 7px; border-radius: 6px; background: var(--surface2);
+    border: 1px solid var(--border); color: var(--text); white-space: nowrap;
+  }
+  .tag.blue  { background: var(--accent-lt); border-color: #b9cdfa; color: var(--accent); }
+  .tag.green { background: var(--green-lt);  border-color: #86efac; color: var(--green); }
+  .tag.red   { background: var(--red-lt);    border-color: #fca5a5; color: var(--red); }
+
+  /* ── CALLOUTS ───────────────────────────────────────────── */
+  .callout { display: flex; gap: 11px; align-items: flex-start; border-radius: 10px; padding: 12px 14px; font-size: .86rem; margin-top: 12px; }
+  .callout .ci { font-size: 1.05rem; flex-shrink: 0; line-height: 1.3; }
+  .callout.info { background: var(--accent-lt); border: 1px solid #b9cdfa; color: #1e3a8a; }
+  .callout.warn { background: var(--orange-lt); border: 1px solid #fde68a; color: #92400e; }
+  .callout.ok   { background: var(--green-lt);  border: 1px solid #86efac; color: #14532d; }
+  .callout b { font-weight: 700; }
+
+  /* ── BOOT SELF-TEST CARDS ───────────────────────────────── */
+  .boot-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .boot-cell {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 11px;
+    padding: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px;
+  }
+  .boot-cell .bt { font-family: var(--mono); font-size: .62rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .boot-leds { display: flex; align-items: center; gap: 7px; min-height: 20px; }
+  .boot-line { font-size: .84rem; }
+  .boot-line b { font-weight: 700; }
+  .boot-line .s { display: block; color: var(--muted); font-size: .76rem; margin-top: 2px; }
+  .ok-pill  { display: inline-block; font-family: var(--mono); font-size: .62rem; font-weight: 700; padding: 2px 7px; border-radius: 5px; background: var(--green-lt); color: var(--green); }
+  .bad-pill { display: inline-block; font-family: var(--mono); font-size: .62rem; font-weight: 700; padding: 2px 7px; border-radius: 5px; background: var(--red-lt); color: var(--red); }
+
+  /* LED dots — STATUS LED IS SINGLE-COLOR GREEN */
+  .led { width: 14px; height: 14px; border-radius: 50%; background: #d1d5db; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); flex-shrink: 0; }
+  .led.green   { background: var(--green); box-shadow: 0 0 7px rgba(22,163,74,.6); }
+  .led.ir      { background: var(--purple); box-shadow: 0 0 8px rgba(147,51,234,.55); }
+  .led.b-slow  { animation: blinkSlow 1.4s infinite; }
+  .led.b-fast  { animation: blinkFast .4s infinite; }
+  @keyframes blinkSlow { 0%,45%{opacity:1} 55%,100%{opacity:.16} }
+  @keyframes blinkFast { 0%,45%{opacity:1} 55%,100%{opacity:.16} }
+
+  /* ── LED REFERENCE TABLE (green status LED) ─────────────── */
+  .led-note { font-size: .84rem; color: var(--muted); margin-bottom: 12px; }
+  .led-table { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
+  .led-trow { display: grid; grid-template-columns: 150px 1fr; border-bottom: 1px solid var(--border); }
+  .led-trow:last-child { border-bottom: 0; }
+  .led-pat { padding: 13px 14px; border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 7px; background: var(--surface2); }
+  .led-pat .dots { display: flex; align-items: center; gap: 5px; min-height: 16px; }
+  .led-pat .pn { font-family: var(--mono); font-size: .7rem; font-weight: 700; }
+  .led-pat .pt { font-family: var(--mono); font-size: .62rem; color: var(--muted); }
+  .led-mean { padding: 13px 14px; font-size: .85rem; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+  .led-mean .do { color: var(--muted); font-size: .78rem; }
+  .led-mean b { font-weight: 700; }
+
+  /* dot-count animations driven by inline counts */
+  .dseq { display: inline-flex; gap: 5px; }
+
+  /* ── SLOT GRID ──────────────────────────────────────────── */
+  .slot-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 4px; }
+  .slot {
+    text-align: center; font-family: var(--mono); font-size: .68rem; font-weight: 700;
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 4px; color: var(--text);
+  }
+  .slot.off { background: var(--accent-lt); border-color: #b9cdfa; color: var(--accent); }
+
+  /* ── 2-COL CARDS ────────────────────────────────────────── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .mini-card { background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 14px; box-shadow: var(--shadow); }
+  .mini-card h4 { font-size: .92rem; font-weight: 700; margin-bottom: 8px; }
+  .mini-card ul { margin: 0; padding-left: 17px; }
+  .mini-card li { font-size: .84rem; color: var(--muted); }
+  .mini-card li + li { margin-top: 5px; }
+
+  /* ── TROUBLESHOOT ───────────────────────────────────────── */
+  details.tb { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow); }
+  details.tb + details.tb { margin-top: 8px; }
+  details.tb summary { list-style: none; cursor: pointer; padding: 13px 15px; font-weight: 600; font-size: .88rem; display: flex; align-items: center; gap: 10px; }
+  details.tb summary::-webkit-details-marker { display: none; }
+  details.tb summary .q { width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: var(--orange-lt); color: var(--orange); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .8rem; }
+  details.tb summary .chev { margin-left: auto; color: var(--muted); transition: transform .2s; }
+  details.tb[open] summary .chev { transform: rotate(90deg); }
+  details.tb .tb-body { padding: 0 15px 14px 47px; font-size: .86rem; color: var(--muted); }
+  details.tb .tb-body b { color: var(--text); font-weight: 600; }
+
+  /* ── FAQ ────────────────────────────────────────────────── */
+  .faq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .faq-card { background: var(--surface); border: 1px solid var(--border); border-radius: 11px; padding: 14px; box-shadow: var(--shadow); }
+  .faq-card h4 { font-size: .88rem; font-weight: 700; margin-bottom: 6px; }
+  .faq-card p  { font-size: .83rem; color: var(--muted); }
+
+  .footer { text-align: center; font-family: var(--mono); font-size: .62rem; color: #b0b8c8; margin-top: 30px; padding: 0 16px; }
+  .footer a { color: var(--accent); text-decoration: none; }
+
+  /* ── PROTOCOL LIST ──────────────────────────────────────── */
+  .brand-cloud { display: flex; flex-wrap: wrap; gap: 6px; }
+  .proto-list-details { margin-top: 12px; }
+  .proto-list-details summary {
+    font-family: var(--mono); font-size: .74rem; font-weight: 700;
+    cursor: pointer; color: var(--accent); padding: 8px 2px;
+    display: flex; align-items: center; gap: 6px; list-style: none;
+  }
+  .proto-list-details summary::-webkit-details-marker { display: none; }
+  .chev-sm { display: inline-block; transition: transform .2s; color: var(--muted); }
+  .proto-list-details[open] .chev-sm { transform: rotate(90deg); }
+  .proto-list-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 2px; margin-top: 8px;
+  }
+  .proto-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 5px 8px; border-radius: 5px; font-size: .78rem;
+  }
+  .proto-row:hover { background: var(--surface2); }
+  .proto-id {
+    font-family: var(--mono); font-size: .68rem; font-weight: 700;
+    color: var(--muted); width: 20px; text-align: right; flex-shrink: 0;
+  }
+
+  @media (max-width: 520px) {
+    .nav { grid-template-columns: 1fr; }
+    .boot-grid, .two-col, .faq-grid { grid-template-columns: 1fr; }
+    .led-trow { grid-template-columns: 1fr; }
+    .led-pat { border-right: 0; border-bottom: 1px solid var(--border); }
+    .slot-grid { grid-template-columns: repeat(3, 1fr); }
+    .proto-list-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ──────────────────────────────────────────────── -->
+<header>
+  <div class="brand">
+    <div class="brand-icon">
+      <svg viewBox="0 0 24 24"><path d="M9 18c-1.5-1.5-2-3.5-2-6s.5-4.5 2-6"/><path d="M15 6c1.5 1.5 2 3.5 2 6s-.5 4.5-2 6"/><circle cx="12" cy="12" r="2"/><path d="M6 21c-2.5-2.5-4-6-4-9s1.5-6.5 4-9"/><path d="M18 3c2.5 2.5 4 6 4 9s-1.5 6.5-4 9"/></svg>
+    </div>
+    <div>
+      <div class="brand-name">IrTrace</div>
+      <div class="brand-sub">Setup Guide</div>
+    </div>
+  </div>
+  <a class="back-link" href="index.html">‹ Back to App</a>
+</header>
+
+<!-- ── HERO ────────────────────────────────────────────────── -->
+<div class="hero">
+  <div class="eyebrow">📡 Smart IR AC Controller</div>
+  <h1>Device Setup Guide</h1>
+  <p>Get your IrTrace controller online and talking to the AC in about 5 minutes — step by step.</p>
+</div>
+
+<div class="meta-strip">
+  <span class="meta-chip"><span class="ico">⏱️</span> ~5 minutes</span>
+  <span class="meta-chip"><span class="ico">📱</span> Chrome / Edge</span>
+  <span class="meta-chip"><span class="ico">✓</span> Status LED</span>
+  <span class="meta-chip"><span class="ico">🎛️</span> AC remote</span>
+</div>
+
+<div class="browser-banner">
+  <div class="inner">
+    <span class="ci">⚠️</span>
+    <div><b>Use Chrome or Edge</b> on Android, Windows, Mac, or ChromeOS. The setup app uses Web Bluetooth, which <b>does not work on iPhone or iPad</b> (Safari). Use an Android phone or a laptop instead.</div>
+  </div>
+</div>
+
+<!-- ── QUICK NAV ───────────────────────────────────────────── -->
+<nav class="nav">
+  <a href="#power"><span class="n">✓</span> Power-On Checks</a>
+  <a href="#leds"><span class="n">◷</span> LED Chart</a>
+  <a href="#connect"><span class="n">1</span> Connect</a>
+  <a href="#wifi"><span class="n">2</span> Wi-Fi</a>
+  <a href="#protocol"><span class="n">3</span> AC Protocol</a>
+  <a href="#learn"><span class="n">4</span> Unsupported AC</a>
+  <a href="#save"><span class="n">5</span> Save &amp; Finish</a>
+  <a href="#place"><span class="n">⌖</span> Placement</a>
+  <a href="#trouble"><span class="n">?</span> Troubleshooting</a>
+  <a href="#protocols"><span class="n">📋</span> Supported ACs</a>
+</nav>
+
+<div class="wrap">
+
+  <!-- ════════ POWER-ON CHECKS ════════ -->
+  <div class="section-title" id="power">
+    <span class="badge">✓</span>
+    <div>
+      <h2>Power-On Checks</h2>
+      <span class="sub">Status LED boot check — do this first</span>
+    </div>
+  </div>
+
+  <div class="card" style="padding:16px">
+    <p class="muted" style="margin-bottom:14px">The moment you power on the device, watch the green status LED. It tells you whether the temperature sensor responded during startup.</p>
+
+    <figure class="guide-photo">
+      <img src="assets/guide/how_turn_on_off_device.jpeg" alt="IrTrace device power switch showing ON and OFF direction">
+      <figcaption>Slide the switch toward the round button to turn the device on. Slide it away from the round button to turn it off.</figcaption>
+    </figure>
+
+    <p class="muted" style="margin:14px 0 10px">The small leaf-shaped PCB at the top of the device carries both the IR transmitter and the IR receiver on opposite sides — identify them before mounting.</p>
+    <div class="two-col" style="margin-bottom:14px">
+      <figure class="guide-photo" style="margin:0">
+        <img src="assets/guide/Ir_Leaf_Reciver_Side.png" alt="IR leaf PCB — receiver side facing the room">
+        <figcaption>📥 Receiver side — faces into the room to pick up signals from the original AC remote.</figcaption>
+      </figure>
+      <figure class="guide-photo" style="margin:0">
+        <img src="assets/guide/ir_leaf_Transmitter%20side.png" alt="IR leaf PCB — transmitter side facing the AC unit">
+        <figcaption>📡 Transmitter side — must face the AC unit's IR sensor to send control commands.</figcaption>
+      </figure>
+    </div>
+
+    <div class="boot-grid">
+      <div class="boot-cell">
+        <span class="bt">Status LED — Sensor</span>
+        <div class="boot-leds">
+          <span class="led green b-slow"></span>
+          <span class="led green b-slow" style="animation-delay:.7s"></span>
+        </div>
+        <div class="boot-line">
+          <b>2 slow green blinks</b> <span class="ok-pill">SENSOR OK</span>
+          <span class="s">5 fast blinks instead = sensor fault (still controls AC, but no room temperature).</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ════════ LED REFERENCE ════════ -->
+  <div class="section-title" id="leds">
+    <span class="badge">◷</span>
+    <div>
+      <h2>Green LED — What It's Telling You</h2>
+      <span class="sub">One green LED shows every state by its rhythm</span>
+    </div>
+  </div>
+
+  <div>
+    <p class="led-note">The device has a <b>single green status LED</b>. Tell the states apart by the <b>blink rhythm</b> and <b>when</b> it happens.</p>
+
+    <div class="led-table">
+      <div class="led-trow">
+        <div class="led-pat">
+          <span class="dots"><span class="led green b-fast"></span><span class="led green b-fast" style="animation-delay:.13s"></span></span>
+          <span class="pn">Fast blink</span><span class="pt">150 ms · 150 ms</span>
+        </div>
+        <div class="led-mean"><b>Starting up / scanning Wi-Fi</b><span class="do">Just powered on — wait a moment.</span></div>
+      </div>
+
+      <div class="led-trow">
+        <div class="led-pat">
+          <span class="dots"><span class="led green b-slow"></span></span>
+          <span class="pn">Heartbeat</span><span class="pt">200 ms on · 800 ms off</span>
+        </div>
+        <div class="led-mean"><b>Ready to connect</b><span class="do">Bluetooth is advertising — tap Connect now.</span></div>
+      </div>
+
+      <div class="led-trow">
+        <div class="led-pat">
+          <span class="dots"><span class="led green"></span></span>
+          <span class="pn">Solid on</span><span class="pt">steady</span>
+        </div>
+        <div class="led-mean"><b>Connected</b><span class="do">You're paired and in setup mode.</span></div>
+      </div>
+
+      <div class="led-trow">
+        <div class="led-pat">
+          <span class="dots"><span class="led green b-fast"></span><span class="led green b-fast" style="animation-delay:.1s"></span></span>
+          <span class="pn">Double-tap / 3 s</span><span class="pt">two blips, long gap</span>
+        </div>
+        <div class="led-mean"><b>Find AC Receiver is running</b><span class="do">Sweep the device across the AC to aim it.</span></div>
+      </div>
+
+      <div class="led-trow">
+        <div class="led-pat">
+          <span class="dots"><span class="led green b-fast"></span><span class="led green b-fast" style="animation-delay:.08s"></span><span class="led green b-fast" style="animation-delay:.16s"></span><span class="led green b-fast" style="animation-delay:.24s"></span></span>
+          <span class="pn">4 rapid flashes</span><span class="pt">40 ms each</span>
+        </div>
+        <div class="led-mean"><b>An IR command was sent</b><span class="do">After TEST ON/OFF, SET TEMP, or a replay — watch the AC react.</span></div>
+      </div>
+
+      <div class="led-trow">
+        <div class="led-pat">
+          <span class="dots"><span class="led green b-fast"></span><span class="led green b-fast" style="animation-delay:.08s"></span><span class="led green b-fast" style="animation-delay:.16s"></span><span class="led green"></span></span>
+          <span class="pn">5 rapid + hold</span><span class="pt">5 flashes, then solid</span>
+        </div>
+        <div class="led-mean"><b>Configuration saved ✓</b><span class="do">Your settings were accepted.</span></div>
+      </div>
+    </div>
+
+    <div class="callout info">
+      <span class="ci">💡</span>
+      <div><b>Two "5-blink" patterns — don't mix them up.</b> <b>5 fast blinks at power-on</b> = sensor fault. <b>5 rapid flashes then a steady hold, after you tap Save</b> = settings saved. The difference is <b>when</b> they happen.</div>
+    </div>
+  </div>
+
+  <!-- ════════ STEP 1 — CONNECT ════════ -->
+  <div class="section-title" id="connect">
+    <span class="badge">1</span>
+    <div><h2>Connect to the Device</h2><span class="sub">Pair over Bluetooth</span></div>
+  </div>
+
+  <div class="card">
+    <div class="step-do"><span class="dot">1</span><span class="txt">Make sure the device was <b>just powered on</b>. The setup menu only opens on a fresh power-up. After switching on, you will first see a <b>fast blink</b> (about 5 seconds while the device scans for Wi-Fi networks), then it settles into the slower <b>heartbeat</b> — wait for the heartbeat before tapping Connect.</span></div>
+    <div class="step-do"><span class="dot">2</span><span class="txt">Open this app in <b>Chrome</b> or <b>Edge</b> and tap the blue <span class="tag blue">Connect</span> button (top-right).</span></div>
+
+    <figure class="guide-photo phone-shot">
+      <img src="assets/guide/how_to_press_connect_button_in_webpage.png" alt="IrTrace web app with the Connect button highlighted">
+      <figcaption>Tap the blue Connect button in the top-right of the setup app.</figcaption>
+    </figure>
+
+    <figure class="guide-photo phone-shot">
+      <img src="assets/guide/dialog_box_saying_turn_on_blutooth.png" alt="Browser pairing dialog asking the user to turn on Bluetooth">
+      <figcaption>If the browser asks for Bluetooth, turn Bluetooth on first, then continue pairing.</figcaption>
+    </figure>
+    <div class="step-do"><span class="dot">3</span><span class="txt">In the pop-up list, pick your device — it appears with a name like <span class="tag">IrTrace-001</span>.</span></div>
+
+    <figure class="guide-photo phone-shot">
+      <img src="assets/guide/how_device_will_appper_in_the_webpage_with_name.png" alt="Bluetooth pairing dialog showing an IrTrace device name and Pair button">
+      <figcaption>Select the IrTrace device name, then tap Pair. Use the number in the name only to recognize the correct unit.</figcaption>
+    </figure>
+    <div class="step-do"><span class="dot">4</span><span class="txt">When connected, the top strip turns <b style="color:var(--green)">green</b>, the LED goes solid, and the cards below unlock.</span></div>
+
+    <figure class="guide-photo phone-shot">
+      <img src="assets/guide/showing_status_in_the_webpage_once_device_gets_connected.png" alt="IrTrace web app showing the green connected status strip after successful Bluetooth pairing">
+      <figcaption>Once paired, the status strip at the top of the app turns green — all configuration cards are now active.</figcaption>
+    </figure>
+
+    <div class="callout info"><span class="ci">💡</span><div>Device not in the list? It's almost always because the menu is closed — just <b>power-cycle the device</b> (off, then on), wait for the heartbeat LED, and tap Connect again.</div></div>
+  </div>
+
+  <!-- ════════ STEP 2 — WIFI ════════ -->
+  <div class="section-title" id="wifi">
+    <span class="badge">2</span>
+    <div><h2>Set Up Wi-Fi</h2><span class="sub">So the device can reach the internet</span></div>
+  </div>
+
+  <div class="card">
+    <p class="muted">Find the <b>Wi-Fi Configuration</b> card in the app.</p>
+
+    <figure class="guide-photo phone-shot">
+      <img src="assets/guide/wifi_congiguartion_webpage_info.png" alt="Wi-Fi Configuration card in the IrTrace web app showing the network selector and password field">
+      <figcaption>The Wi-Fi Configuration card — select your network from the dropdown and enter the password below it.</figcaption>
+    </figure>
+
+    <div style="margin-top:10px">
+      <div class="step-do"><span class="dot">1</span><span class="txt">Open <b>Select Network</b> and choose the Wi-Fi the device should use. Tap <span class="tag">🔄 RE-SCAN</span> if it isn't listed yet. For a hidden network, use the <b>manual SSID</b> entry.</span></div>
+
+      <figure class="guide-photo phone-shot">
+        <img src="assets/guide/how_wifi_drop_down_menu_looks_like.png" alt="Wi-Fi network dropdown showing a list of scanned networks with signal strength">
+        <figcaption>The dropdown lists all scanned networks — tap the one you want. Tap RE-SCAN if yours isn't showing.</figcaption>
+      </figure>
+
+      <div class="step-do"><span class="dot">2</span><span class="txt">Type the Wi-Fi <b>password</b>. Use the 👁 eye icon to check it's correct.</span></div>
+      <div class="callout info" style="margin-top:10px"><span class="ci">➡️</span><div>All done with Wi-Fi? Move on to <b>Step 3</b> to match your AC's protocol.</div></div>
+    </div>
+  </div>
+
+  <!-- ════════ STEP 3 — PROTOCOL ════════ -->
+  <div class="section-title" id="protocol">
+    <span class="badge">3</span>
+    <div><h2>Match the AC Protocol</h2><span class="sub">The key step — makes the AC respond</span></div>
+  </div>
+
+  <div class="card">
+    <p class="muted">Open <b>Protocol Discovery</b>. This is the most important step.</p>
+    <div style="margin-top:10px">
+      <div class="step-do"><span class="dot">1</span><span class="txt">Point the customer's <b>original AC remote</b> at the device's <b>receiver side</b> and press any button.</span></div>
+
+      <figure class="guide-photo phone-shot">
+        <img src="assets/guide/how_to_send_singnal_to_it_reciver.png" alt="Pointing the original AC remote at the IrTrace device's IR receiver side">
+        <figcaption>Hold the original AC remote 5–10 cm from the receiver side of the leaf PCB and press any button once.</figcaption>
+      </figure>
+
+      <div class="step-do"><span class="dot" style="margin-top:0"></span><span class="txt" style="font-size:.82rem;color:var(--muted)">The <b>IR Received Signal</b> card in the app immediately fills in with the decoded protocol, power state, mode, temperature, and fan speed.</span></div>
+
+      <figure class="guide-photo phone-shot">
+        <img src="assets/guide/Web_page_IRreceiver_setup.png" alt="IrTrace web app IR Received Signal card showing decoded protocol, power, temperature and fan info">
+        <figcaption>The IR Received Signal card updates as soon as the device decodes the remote's signal — confirming the protocol was captured.</figcaption>
+      </figure>
+
+      <div class="callout warn" style="margin:12px 0">
+        <span class="ci">⚠️</span>
+        <div>
+          <b>If the Protocol field shows UNKNOWN</b> — the device received the remote's signal but could not identify its format. This happens when the AC brand's IR encoding is not in the protocol library. The Suggested Protocols list will be empty and protocol testing will not work for this remote.
+          <span style="display:block; margin-top:8px">Skip the rest of this step and go directly to <a href="#learn" style="color:var(--orange); font-weight:700; text-decoration:none">Step 4 — Unsupported AC Setup ›</a> to copy each command directly from the remote into device storage.</span>
+        </div>
+      </div>
+
+      <p style="font-size:.78rem; color:var(--muted); text-align:center; font-family:var(--mono); margin:4px 0 14px; border-top:1px dashed var(--border); padding-top:10px;">⬇ Got a named protocol (not UNKNOWN)? Continue the steps below.</p>
+
+      <div class="step-do"><span class="dot">2</span><span class="txt">The <b>Suggested Protocols</b> list populates. Pick the top suggestion.</span></div>
+
+      <figure class="guide-photo">
+        <img src="assets/guide/Ir_transmisson_layout.png" alt="Annotated Protocol Discovery card showing all controls numbered with correct usage order">
+        <figcaption>Protocol Discovery card — follow the Correct Order shown at the bottom: ③ Pick Protocol → ⑤ Find Receiver → ⑥ Test ON → ⑦ Test OFF.</figcaption>
+      </figure>
+
+      <div class="step-do"><span class="dot">3</span><span class="txt">Tap <span class="tag">FIND AC RECEIVER</span> <b>first</b>. The device sends an IR pulse every 3 seconds (LED double-taps). Keep the <b>transmitter side facing the AC</b> and slowly sweep across the front panel until the AC reacts — that exact spot is where the sensor is. Hold the device aimed there.</span></div>
+      <div class="step-do"><span class="dot">4</span><span class="txt">From that confirmed position, tap <span class="tag green">TEST ON</span> / <span class="tag red">TEST OFF</span>. <b>Watch the AC</b> — if it beeps and reacts, you've got the right protocol. ✅</span></div>
+      <div class="step-do"><span class="dot">5</span><span class="txt">No reaction? Try the next suggestion in the list, then repeat from step 3. Some brands have several similar formats. If none work, open <b>All Protocols</b> to browse all 69 variants.</span></div>
+    </div>
+    <div class="callout warn"><span class="ci">⚠️</span><div>Always run <b>FIND AC RECEIVER before testing</b> — a working protocol will appear broken if the device is not aimed at the AC's sensor. The sensor is usually behind a small dark window on the AC's front panel.</div></div>
+
+    <div style="margin-top:14px; border:2px dashed var(--border); border-radius:12px; padding:16px; background:var(--surface2)">
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:10px">
+        <span style="font-size:1.3rem">🚫</span>
+        <span style="font-family:var(--mono); font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.07em; color:var(--muted)">Tried all protocols — nothing worked?</span>
+      </div>
+      <p style="font-size:.88rem; margin-bottom:10px">If you have worked through every suggestion and every variant in <b>All Protocols</b> and the AC still does not respond, the AC's remote uses a format the library does not recognise. Skip to the next section and copy the commands directly from the remote.</p>
+      <a href="#learn" style="display:inline-flex; align-items:center; gap:8px; font-family:var(--mono); font-size:.78rem; font-weight:700; color:#fff; background:var(--orange); border:none; border-radius:9px; padding:10px 16px; text-decoration:none; box-shadow:0 2px 6px rgba(217,119,6,.30)">
+        Step 4 — Unsupported AC Setup &nbsp;›
+      </a>
+    </div>
+  </div>
+
+  <!-- ════════ SUPPORTED PROTOCOLS ════════ -->
+  <div class="section-title" id="protocols">
+    <span class="badge">📋</span>
+    <div>
+      <h2>Supported AC Protocols</h2>
+      <span class="sub">69 variants — 41 brands</span>
+    </div>
+  </div>
+
+  <div class="card" style="padding:16px">
+    <p class="muted" style="margin-bottom:14px">The device natively supports <b>69 protocol variants</b> from <b>41 brands</b>. If your brand appears below, Protocol Discovery (Step 3) will handle it automatically. Each brand can have several variants — the app's <b>Suggested Protocols</b> list ranks the most likely ones first based on what it sees from the remote.</p>
+
+    <div class="brand-cloud" style="margin-bottom:4px">
+      <span class="tag blue">Mitsubishi ×5</span>
+      <span class="tag blue">Daikin ×8</span>
+      <span class="tag blue">Hitachi ×6</span>
+      <span class="tag blue">Haier ×4</span>
+      <span class="tag blue">Panasonic ×2</span>
+      <span class="tag blue">LG ×2</span>
+      <span class="tag blue">Midea ×2</span>
+      <span class="tag blue">Coolix ×2</span>
+      <span class="tag blue">TCL ×2</span>
+      <span class="tag blue">Sanyo ×2</span>
+      <span class="tag blue">Trotec ×2</span>
+      <span class="tag blue">Kelon ×2</span>
+      <span class="tag blue">Argo ×2</span>
+      <span class="tag">Fujitsu</span>
+      <span class="tag">Samsung</span>
+      <span class="tag">Toshiba</span>
+      <span class="tag">Kelvinator</span>
+      <span class="tag">Gree</span>
+      <span class="tag">Carrier</span>
+      <span class="tag">Sharp</span>
+      <span class="tag">Whirlpool</span>
+      <span class="tag">Electra / AUX</span>
+      <span class="tag">Vestel</span>
+      <span class="tag">Teco</span>
+      <span class="tag">Goodweather</span>
+      <span class="tag">Neoclima</span>
+      <span class="tag">Amcor</span>
+      <span class="tag">Airwell</span>
+      <span class="tag">De'Longhi</span>
+      <span class="tag">Voltas</span>
+      <span class="tag">Mirage</span>
+      <span class="tag">Corona</span>
+      <span class="tag">Airton</span>
+      <span class="tag">EcoClim</span>
+      <span class="tag">Rhoss</span>
+      <span class="tag">Technibel</span>
+      <span class="tag">Transcold</span>
+      <span class="tag">Truma</span>
+      <span class="tag">Bosch</span>
+      <span class="tag">Eurom</span>
+      <span class="tag">York</span>
+    </div>
+
+    <details class="proto-list-details">
+      <summary>View complete variant list (69 entries) <span class="chev-sm">›</span></summary>
+      <div class="proto-list-grid">
+        <div class="proto-row"><span>Mitsubishi STD 144-bit</span></div>
+        <div class="proto-row"><span>Mitsubishi 112-bit</span></div>
+        <div class="proto-row"><span>Mitsubishi 136-bit</span></div>
+        <div class="proto-row"><span>Mitsubishi Heavy 152-bit</span></div>
+        <div class="proto-row"><span>Mitsubishi Heavy 88-bit</span></div>
+        <div class="proto-row"><span>Daikin STD 280-bit</span></div>
+        <div class="proto-row"><span>Daikin2 312-bit</span></div>
+        <div class="proto-row"><span>Daikin64 64-bit</span></div>
+        <div class="proto-row"><span>Daikin128 128-bit</span></div>
+        <div class="proto-row"><span>Daikin152 152-bit</span></div>
+        <div class="proto-row"><span>Daikin160 160-bit</span></div>
+        <div class="proto-row"><span>Daikin176 176-bit</span></div>
+        <div class="proto-row"><span>Daikin216 216-bit</span></div>
+        <div class="proto-row"><span>Fujitsu 56–128-bit</span></div>
+        <div class="proto-row"><span>Panasonic 216-bit</span></div>
+        <div class="proto-row"><span>Panasonic32 32-bit</span></div>
+        <div class="proto-row"><span>Samsung 112/168-bit</span></div>
+        <div class="proto-row"><span>LG Standard 28-32-bit</span></div>
+        <div class="proto-row"><span>Hitachi STD 224-bit</span></div>
+        <div class="proto-row"><span>Hitachi AC1 104-bit</span></div>
+        <div class="proto-row"><span>Hitachi AC264 264-bit</span></div>
+        <div class="proto-row"><span>Hitachi AC296 296-bit</span></div>
+        <div class="proto-row"><span>Hitachi AC344 344-bit</span></div>
+        <div class="proto-row"><span>Hitachi AC424 424-bit</span></div>
+        <div class="proto-row"><span>Toshiba 72-bit+</span></div>
+        <div class="proto-row"><span>Haier STD 72-bit</span></div>
+        <div class="proto-row"><span>Haier YRW02 112-bit</span></div>
+        <div class="proto-row"><span>Haier AC160 160-bit</span></div>
+        <div class="proto-row"><span>Haier AC176 176-bit</span></div>
+        <div class="proto-row"><span>Kelvinator 128-bit</span></div>
+        <div class="proto-row"><span>Gree 64-bit</span></div>
+        <div class="proto-row"><span>Midea 48-bit</span></div>
+        <div class="proto-row"><span>Midea24 24-bit</span></div>
+        <div class="proto-row"><span>Coolix 24-bit</span></div>
+        <div class="proto-row"><span>Coolix48 48-bit</span></div>
+        <div class="proto-row"><span>Carrier64 64-bit</span></div>
+        <div class="proto-row"><span>Sharp 104-bit</span></div>
+        <div class="proto-row"><span>Whirlpool 168-bit</span></div>
+        <div class="proto-row"><span>Electra / AUX 104-bit</span></div>
+        <div class="proto-row"><span>Vestel 56-bit</span></div>
+        <div class="proto-row"><span>TCL 112-bit</span></div>
+        <div class="proto-row"><span>TCL 96-bit</span></div>
+        <div class="proto-row"><span>Teco 35-bit</span></div>
+        <div class="proto-row"><span>Goodweather 48-bit</span></div>
+        <div class="proto-row"><span>Neoclima 96-bit</span></div>
+        <div class="proto-row"><span>Amcor 64-bit</span></div>
+        <div class="proto-row"><span>Airwell 34-bit</span></div>
+        <div class="proto-row"><span>De'Longhi 64-bit</span></div>
+        <div class="proto-row"><span>Sanyo STD 72-bit</span></div>
+        <div class="proto-row"><span>Sanyo88 88-bit</span></div>
+        <div class="proto-row"><span>Voltas 120-bit</span></div>
+        <div class="proto-row"><span>Mirage 120-bit</span></div>
+        <div class="proto-row"><span>Corona 168-bit</span></div>
+        <div class="proto-row"><span>Airton 56-bit</span></div>
+        <div class="proto-row"><span>EcoClim 56-bit</span></div>
+        <div class="proto-row"><span>Kelon 48-bit</span></div>
+        <div class="proto-row"><span>Kelon168 168-bit</span></div>
+        <div class="proto-row"><span>Rhoss 96-bit</span></div>
+        <div class="proto-row"><span>Technibel 56-bit</span></div>
+        <div class="proto-row"><span>Transcold 136-bit</span></div>
+        <div class="proto-row"><span>Trotec STD 56-bit</span></div>
+        <div class="proto-row"><span>Trotec3550 120-bit</span></div>
+        <div class="proto-row"><span>Truma variable</span></div>
+        <div class="proto-row"><span>Bosch144 144-bit</span></div>
+        <div class="proto-row"><span>Argo WREM2 96-bit</span></div>
+        <div class="proto-row"><span>Argo WREM3 variable</span></div>
+        <div class="proto-row"><span>Eurom 96-bit</span></div>
+        <div class="proto-row"><span>York 88-bit</span></div>
+        <div class="proto-row"><span>LG2 28-32-bit</span></div>
+      </div>
+    </details>
+
+    <div class="callout warn" style="margin-top:12px">
+      <span class="ci">ℹ️</span>
+      <div>Brand not listed? Use <b>Unsupported AC Setup</b> (Step 4 below) to copy each button from the original remote directly — no protocol knowledge needed.</div>
+    </div>
+  </div>
+
+  <!-- ════════ STEP 4 — LEARN ════════ -->
+  <div class="section-title" id="learn">
+    <span class="badge">4</span>
+    <div><h2>Unsupported AC <span style="font-weight:500;color:var(--muted);font-size:.78rem">(only if Step 3 failed)</span></h2><span class="sub">Copy commands straight from the remote</span></div>
+  </div>
+
+  <div class="card">
+    <p class="muted">If no protocol controls the AC, use <b>Unsupported AC Setup</b> to copy each button from the real remote. You must teach <b>all 16 slots</b>:</p>
+    <div class="slot-grid" style="margin:12px 0">
+      <div class="slot off">OFF</div><div class="slot">C16</div><div class="slot">C17</div><div class="slot">C18</div>
+      <div class="slot">C19</div><div class="slot">C20</div><div class="slot">C21</div><div class="slot">C22</div>
+      <div class="slot">C23</div><div class="slot">C24</div><div class="slot">C25</div><div class="slot">C26</div>
+      <div class="slot">C27</div><div class="slot">C28</div><div class="slot">C29</div><div class="slot">C30</div>
+    </div>
+
+    <figure class="guide-photo" style="margin:14px 0">
+      <img src="assets/guide/Webpage_Learn_mode.png" alt="Annotated Unsupported AC Setup card showing all controls numbered with user-friendly labels and per-slot workflow guide">
+      <figcaption>Full overview of the Unsupported AC Setup card — refer to the Per-Slot Workflow box at the bottom of the diagram as your checklist for each of the 16 slots.</figcaption>
+    </figure>
+
+    <div>
+      <div class="step-do"><span class="dot">1</span><span class="txt">Tap a slot (e.g. <span class="tag">OFF</span> or <span class="tag">C24</span>), then tap <span class="tag blue">📥 LEARN</span>.</span></div>
+      <div class="step-do"><span class="dot">2</span><span class="txt">Set the real remote to that exact setting (e.g. Cool 24°C), point it at the device 5–10 cm away, and press its button. The slot turns <b style="color:var(--orange)">orange</b> (captured).</span></div>
+      <div class="step-do"><span class="dot">3</span><span class="txt">Tap <span class="tag">▶ TEST</span> to replay it at the AC. If the AC reacts, tap <span class="tag green">💾 SAVE</span> — the slot turns <b style="color:var(--green)">green</b>. If not, <span class="tag">✕ DISCARD</span> and recapture.</span></div>
+      <div class="step-do"><span class="dot">4</span><span class="txt">Repeat for all 16 slots. When all slots are green, find the <b>Control</b> toggle at the top of the same card and switch it to <span class="tag green">Learned Fallback</span>.</span></div>
+    </div>
+    <div class="callout warn"><span class="ci">ℹ️</span><div>Learned mode needs <b>all 16 slots saved</b> (not just captured) before you can switch to it.</div></div>
+
+    <div class="callout info" style="margin-top:0">
+      <span class="ci">⚙️</span>
+      <div><b>Event Mode</b> — also visible in this card in the app. <b>Smart</b> (default) lets the device check whether the AC is already in the right state before sending a command during a scheduled event, avoiding unnecessary blasts. <b>Simple</b> fires IR unconditionally. Leave it on Smart unless instructed otherwise.</div>
+    </div>
+  </div>
+
+  <!-- ════════ STEP 5 — SAVE ════════ -->
+  <div class="section-title" id="save">
+    <span class="badge">5</span>
+    <div><h2>Save &amp; Finish</h2><span class="sub">Lock it in and bring the device online</span></div>
+  </div>
+
+  <div class="card">
+    <p class="muted">Scroll to the <b>Save Configuration</b> card at the bottom.</p>
+    <div style="margin-top:10px">
+      <div class="step-do"><span class="dot">1</span><span class="txt">Check the list shows <b style="color:var(--green)">Wi-Fi ✓</b> and <b style="color:var(--green)">IR protocol ✓</b>. Both must be green or the Save button stays locked.</span></div>
+      <div class="step-do"><span class="dot">2</span><span class="txt">Tap <span class="tag blue">💾 SAVE ALL — Configure Device</span>. The LED gives 5 rapid flashes then a steady hold.</span></div>
+      <div class="step-do"><span class="dot">3</span><span class="txt">The device <b>restarts on its own</b>, connects to Wi-Fi, and comes online shortly.</span></div>
+    </div>
+    <div class="callout ok"><span class="ci">🎉</span><div><b>Done!</b> After the restart the device leaves setup mode and starts normal operation. To change anything later, just <b>power-cycle</b> it and connect again.</div></div>
+  </div>
+
+  <!-- ════════ FINAL PLACEMENT ════════ -->
+  <div class="section-title" id="place">
+    <span class="badge">⌖</span>
+    <div><h2>Final Placement</h2><span class="sub">Mount it where the IR can reach the AC</span></div>
+  </div>
+
+  <div class="card" style="padding:16px">
+    <p class="muted" style="margin-bottom:12px">Orient the leaf PCB so the <b>transmitter side faces the AC's front panel</b> and the <b>receiver side faces into the room</b> — exactly like a TV remote pointed at a set-top box.</p>
+    <div class="two-col">
+      <figure class="guide-photo" style="margin:0">
+        <img src="assets/guide/Ir_Leaf_Reciver_Side.png" alt="IR leaf PCB — receiver side">
+        <figcaption>📥 Receiver side — faces the room. Picks up the original remote so the device can learn and verify AC state.</figcaption>
+      </figure>
+      <figure class="guide-photo" style="margin:0">
+        <img src="assets/guide/ir_leaf_Transmitter%20side.png" alt="IR leaf PCB — transmitter side">
+        <figcaption>📡 Transmitter side — faces the AC unit. Must have a clear line of sight to the AC's IR sensor window.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="two-col">
+    <div class="mini-card">
+      <h4>📐 Line of sight matters</h4>
+      <ul>
+        <li>IR works like a TV remote — the blaster window must face the AC's receiver.</li>
+        <li>Keep the path clear of furniture, curtains, and wall edges.</li>
+        <li>Use <b>Find AC Receiver</b> to locate the AC's sensor before mounting.</li>
+      </ul>
+    </div>
+    <div class="mini-card">
+      <h4>✅ Verify before you leave</h4>
+      <ul>
+        <li>From the final mounted spot, test <b>OFF</b>, <b>ON</b>, and one temperature change.</li>
+        <li>If the response is unreliable, re-aim and re-test.</li>
+        <li>Confirm the device came back <b>online</b> after its restart.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ════════ TROUBLESHOOTING ════════ -->
+  <div class="section-title" id="trouble">
+    <span class="badge">?</span>
+    <div><h2>Troubleshooting</h2><span class="sub">Quick fixes for common issues</span></div>
+  </div>
+
+  <div>
+    <details class="tb"><summary><span class="q">?</span> Device doesn't appear when I tap Connect <span class="chev">›</span></summary>
+      <div class="tb-body">The setup menu only opens on a <b>fresh power-on</b>. Confirm the LED is doing the slow <b>heartbeat</b> (not the fast start-up blink). <b>Power-cycle</b> the device, wait for heartbeat, and tap Connect again. Make sure you're on <b>Chrome or Edge</b> — not iPhone/iPad Safari.</div>
+    </details>
+    <details class="tb"><summary><span class="q">?</span> "Web Bluetooth unavailable" message <span class="chev">›</span></summary>
+      <div class="tb-body">Use <b>Chrome or Edge</b>, and make sure your computer/phone's <b>Bluetooth is on</b>. iPhone and iPad are not supported.</div>
+    </details>
+    <details class="tb"><summary><span class="q">?</span> Status LED blinks 5 times fast at power-on <span class="chev">›</span></summary>
+      <div class="tb-body">That's a <b>temperature-sensor fault</b>. Check the sensor wiring and that it's seated properly. The device still controls the AC — it just won't report room temperature until the sensor is fixed.</div>
+    </details>
+    <details class="tb"><summary><span class="q">?</span> AC does not respond and I need to check the IR blaster <span class="chev">›</span></summary>
+      <div class="tb-body">Use this only as a troubleshooting check. The IR blaster is invisible to your eyes, so point a phone camera at the front window while sending TEST ON, TEST OFF, SET TEMP, or Find AC Receiver. If the camera shows no white/purple flashes, confirm the camera can see a normal TV remote first. If there are still no flashes, the IR LED circuit needs a hardware check.</div>
+    </details>
+    <details class="tb"><summary><span class="q">?</span> The remote button isn't detected <span class="chev">›</span></summary>
+      <div class="tb-body">Point the original remote at the <b>device's receiver</b>, not at the AC. Hold it <b>5–10 cm</b> away, press <b>one button once</b>, use fresh remote batteries, and avoid direct sunlight or bright lamps during capture.</div>
+    </details>
+    <details class="tb"><summary><span class="q">?</span> Protocol detected but the AC won't respond <span class="chev">›</span></summary>
+      <div class="tb-body">Try in order: <b>(1)</b> the next suggestion in Suggested Protocols; <b>(2)</b> <b>Find AC Receiver</b> to aim correctly; <b>(3)</b> all three test buttons (some variants only react to one); <b>(4)</b> if nothing works, use <b>Unsupported AC Setup</b>.</div>
+    </details>
+    <details class="tb"><summary><span class="q">?</span> Learned Fallback stays greyed out <span class="chev">›</span></summary>
+      <div class="tb-body">All <b>16 slots must be SAVED</b>, not just captured. Check OFF and every C16–C30 slot shows green (saved). If a slot is orange (captured), select it, test it, then tap SAVE.</div>
+    </details>
+    <details class="tb"><summary><span class="q">?</span> SAVE ALL button is greyed out <span class="chev">›</span></summary>
+      <div class="tb-body">The checklist needs both green: a <b>Wi-Fi network selected</b> and an <b>IR protocol confirmed</b>. Finish Step 2 (Wi-Fi) and Step 3 (AC Protocol) — or Step 4 if your AC is unsupported — and the button turns blue. In Learned mode, all 16 slots must be saved first.</div>
+    </details>
+    <details class="tb"><summary><span class="q">?</span> The device disappeared from the BLE list before I could connect <span class="chev">›</span></summary>
+      <div class="tb-body">The setup window has a <b>1-minute advertising timeout</b>. If no phone connects within 60 seconds of power-on, the device restarts automatically into normal operation. <b>Power-cycle the device</b> (off, then on), wait for the heartbeat LED, and tap Connect — you have 60 seconds from that point.</div>
+    </details>
+    <details class="tb"><summary><span class="q">?</span> The device disconnected by itself while I was still configuring <span class="chev">›</span></summary>
+      <div class="tb-body">There is a <b>5-minute inactivity timeout</b> — if no command is sent to the device for 5 minutes after connecting, it restarts automatically. This resets to 0 every time you tap any button in the app (Connect, Re-scan, Test ON/OFF, etc.). If it disconnected, simply <b>power-cycle and reconnect</b>; your previously saved Wi-Fi and protocol settings are saved on the device.</div>
+    </details>
+  </div>
+
+  <!-- ════════ FAQ ════════ -->
+  <div class="section-title">
+    <span class="badge">💬</span>
+    <div><h2>Quick Answers</h2><span class="sub">Common questions</span></div>
+  </div>
+
+  <div class="faq-grid" style="grid-template-columns: 1fr">
+    <div class="faq-card"><h4>Do I need the original AC remote?</h4><p>Yes. It identifies the protocol, and it's required to learn commands for unsupported ACs.</p></div>
+    <div class="faq-card"><h4>Why 16 learned slots?</h4><p>They map to OFF plus every cooling temperature from 16°C to 30°C — the full control range.</p></div>
+    <div class="faq-card"><h4>What is Find AC Receiver?</h4><p>It sends repeated IR pulses while you move the device, so you can locate the AC's sensor and the best mounting angle.</p></div>
+    <div class="faq-card"><h4>How do I reconfigure later?</h4><p>Turn the device off using the switch, wait a second, then turn it back on. The setup menu opens automatically on every fresh start — just open the app and tap Connect as usual.</p></div>
+    <div class="faq-card"><h4>Which AC brands are supported natively?</h4><p>69 protocol variants from 41 brands — Mitsubishi, Daikin, Hitachi, Haier, Samsung, LG, Fujitsu, Panasonic, Toshiba, and many more. See the <a href="#protocols" style="color:var(--accent)">Supported AC Protocols</a> section for the full list.</p></div>
+  </div>
+
+  <div class="footer">
+    IrTrace · ESP32-C5 · Setup Guide<br>
+    Need the app? <a href="index.html">Return to the configurator ›</a>
+  </div>
+
+</div>
+
+</body>
+</html>
