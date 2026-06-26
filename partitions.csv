@@ -1,0 +1,23 @@
+# Custom 8MB partition table — OTA + SPIFFS for Battery_Powered_IrTrace
+# ESP32-C5-WROOM-1-N8 (8 MB flash)
+#
+# Address map (flash = 0x000000 – 0x7FFFFF):
+#   0x000000 – 0x008FFF  Bootloader (reserved, not listed)
+#   0x008000 – 0x008FFF  Partition table (reserved, not listed)
+#   NVS        20 KB    (0x5000)   @ 0x009000
+#   otadata     8 KB    (0x2000)   @ 0x00E000
+#   app0       3.69 MB  (0x3B0000) @ 0x010000  ota_0 — running firmware
+#   app1       3.69 MB  (0x3B0000) @ 0x3C0000  ota_1 — OTA download target
+#   spiffs    464 KB    (0x074000) @ 0x770000  for OTADrive + file storage
+#   irlearn    48 KB    (0x00C000) @ 0x7E4000  learned IR slot NVS partition
+#   coredump   64 KB    (0x010000) @ 0x7F0000
+#   Total:     8 MB                  0x800000
+#
+# Name,     Type, SubType,  Offset,    Size,     Flags
+nvs,        data, nvs,      0x9000,    0x5000,
+otadata,    data, ota,      0xe000,    0x2000,
+app0,       app,  ota_0,    0x10000,   0x3B0000,
+app1,       app,  ota_1,    0x3C0000,  0x3B0000,
+spiffs,     data, spiffs,   0x770000,  0x74000,
+irlearn,    data, nvs,      0x7E4000,  0xC000,
+coredump,   data, coredump, 0x7F0000,  0x10000,

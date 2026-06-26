@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IrTrace — Smart Event Decision Gate Flow</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+    font-size: 14px;
+    background: #f8f9fa;
+    color: #1a1a2e;
+    line-height: 1.5;
+  }
+
+  /* ── Layout ── */
+  .page { max-width: 1100px; margin: 0 auto; padding: 24px 20px 60px; }
+
+  h1 { font-size: 22px; font-weight: 700; color: #1a1a2e; margin-bottom: 4px; }
+  .subtitle { font-size: 13px; color: #666; margin-bottom: 32px; }
+
+  .section-title {
+    font-size: 13px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.08em; color: #888; margin: 40px 0 16px;
+    padding-bottom: 6px; border-bottom: 1px solid #e0e0e0;
+  }
+
+  /* ── Safety banner ── */
+  .safety-rule {
+    background: #fff3cd; border: 1px solid #ffc107; border-radius: 6px;
+    padding: 10px 16px; font-size: 13px; margin-bottom: 32px; color: #856404;
+  }
+  .safety-rule strong { font-weight: 700; }
+
+  /* ── Two-column layout for flowchart + scenarios ── */
+  .main-grid { display: grid; grid-template-columns: 1fr 320px; gap: 32px; align-items: start; }
+  @media (max-width: 800px) { .main-grid { grid-template-columns: 1fr; } }
+
+  /* ── Flowchart ── */
+  .flowchart {
+    background: #fff; border: 1px solid #e0e0e0; border-radius: 8px;
+    padding: 24px 20px; position: relative;
+  }
+
+  .flow-label {
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.07em; color: #aaa; margin-bottom: 10px;
+  }
+
+  /* Nodes */
+  .node {
+    border-radius: 6px; padding: 9px 14px; font-size: 13px; font-weight: 500;
+    text-align: center; position: relative; transition: all 0.25s ease;
+    cursor: default; user-select: none;
+  }
+  .node-start {
+    background: #e8f4fd; border: 2px solid #1a73e8; color: #1a1a2e;
+    border-radius: 20px; font-weight: 700;
+  }
+  .node-decision {
+    background: #fff; border: 2px solid #bbb; color: #1a1a2e;
+    transform: none; padding: 10px 18px;
+  }
+  .node-block  { background: #fde8e8; border: 2px solid #e53935; color: #c62828; }
+  .node-accept { background: #e8f5e9; border: 2px solid #43a047; color: #2e7d32; }
+  .node-skip   { background: #fff8e1; border: 2px solid #ffa000; color: #e65100; }
+  .node-action { background: #f3e5f5; border: 2px solid #8e24aa; color: #6a1b9a; }
+  .node-layer  {
+    background: #f0f4ff; border: 2px dashed #90a4d4; color: #3c4a8a;
+    border-radius: 4px; font-size: 11px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.06em; padding: 6px 12px;
+  }
+
+  /* Active highlight from scenario step-through */
+  .node.active {
+    box-shadow: 0 0 0 3px #1a73e8, 0 4px 16px rgba(26,115,232,0.18);
+    transform: scale(1.03);
+    z-index: 2;
+  }
+  .node-block.active  { box-shadow: 0 0 0 3px #e53935, 0 4px 16px rgba(229,57,53,0.18); }
+  .node-accept.active { box-shadow: 0 0 0 3px #43a047, 0 4px 16px rgba(67,160,71,0.18); }
+  .node-skip.active   { box-shadow: 0 0 0 3px #ffa000, 0 4px 16px rgba(255,160,0,0.18); }
+
+  /* Connector */
+  .connector {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 0; margin: 0;
+  }
+  .arrow { display: flex; flex-direction: column; align-items: center; }
+  .arrow-line {
+    width: 2px; height: 18px; background: #ccc;
+    transition: background 0.25s;
+  }
+  .arrow-line.active { background: #1a73e8; }
+  .arrow-head {
+    width: 0; height: 0;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 8px solid #ccc;
+    transition: border-top-color 0.25s;
+  }
+  .arrow-head.active { border-top-color: #1a73e8; }
+  .arrow-label {
+    font-size: 11px; color: #888; font-weight: 600; margin-bottom: 2px;
+  }
+  .arrow-label.yes  { color: #2e7d32; }
+  .arrow-label.no   { color: #c62828; }
+  .arrow-label.active { color: #1a73e8; }
+
+  /* Branch: two arms side-by-side */
+  .branch {
+    display: flex; gap: 0; align-items: flex-start; width: 100%;
+    position: relative; margin: 0;
+  }
+  .branch-arm { flex: 1; display: flex; flex-direction: column; align-items: center; }
+  .branch-line-h {
+    height: 2px; background: #ccc; transition: background 0.25s;
+  }
+  .branch-line-h.active { background: #1a73e8; }
+
+  /* Inline note */
+  .inline-note {
+    font-size: 11px; color: #888; text-align: center;
+    font-style: italic; margin: 2px 0 4px;
+  }
+
+  /* Weight pill */
+  .weight-pill {
+    display: inline-block; font-size: 11px; font-weight: 700;
+    padding: 1px 7px; border-radius: 10px; margin-left: 4px;
+  }
+  .wp-ir  { background: #e3f2fd; color: #1565c0; }
+  .wp-amb { background: #f3e5f5; color: #6a1b9a; }
+
+  /* ── Scenarios panel ── */
+  .scenarios-panel { position: sticky; top: 20px; }
+  .scenarios-title { font-size: 13px; font-weight: 700; margin-bottom: 12px; color: #333; }
+
+  .scenario-card {
+    background: #fff; border: 1px solid #e0e0e0; border-radius: 6px;
+    padding: 10px 12px; margin-bottom: 8px; cursor: pointer;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .scenario-card:hover { border-color: #1a73e8; box-shadow: 0 2px 8px rgba(26,115,232,0.1); }
+  .scenario-card.active { border-color: #1a73e8; box-shadow: 0 2px 12px rgba(26,115,232,0.15); }
+
+  .sc-title { font-size: 12px; font-weight: 700; margin-bottom: 3px; color: #1a1a2e; }
+  .sc-desc  { font-size: 11px; color: #666; margin-bottom: 6px; }
+  .sc-badge {
+    display: inline-block; font-size: 11px; font-weight: 700;
+    padding: 2px 8px; border-radius: 10px;
+  }
+  .badge-block  { background: #fde8e8; color: #c62828; }
+  .badge-accept { background: #e8f5e9; color: #2e7d32; }
+  .badge-skip   { background: #fff8e1; color: #e65100; }
+
+  /* Step-through trace */
+  .trace-box {
+    background: #f0f4ff; border: 1px solid #90a4d4; border-radius: 6px;
+    padding: 10px 12px; margin-top: 10px; font-size: 11px; color: #3c4a8a;
+    display: none;
+  }
+  .trace-box.visible { display: block; }
+  .trace-step { margin-bottom: 4px; padding-left: 12px; position: relative; }
+  .trace-step::before { content: "→"; position: absolute; left: 0; color: #90a4d4; }
+  .trace-step.hl { font-weight: 700; color: #1a1a2e; }
+  .trace-step.hl::before { color: #1a73e8; }
+
+  /* Play/Reset buttons */
+  .btn-row { display: flex; gap: 8px; margin-top: 8px; }
+  .btn {
+    flex: 1; padding: 6px; font-size: 11px; font-weight: 700;
+    border: 1px solid #ddd; border-radius: 5px; cursor: pointer;
+    background: #fff; color: #333; transition: all 0.15s;
+  }
+  .btn:hover { background: #f0f4ff; border-color: #1a73e8; color: #1a73e8; }
+  .btn-play  { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+  .btn-play:hover { background: #1558b0; }
+
+  /* ── Freshness tiers ── */
+  .tier-row { display: flex; gap: 0; margin: 12px 0; }
+  .tier-cell {
+    flex: 1; padding: 10px 8px; text-align: center;
+    border: 1px solid #e0e0e0; font-size: 12px;
+  }
+  .tier-cell:first-child { border-radius: 6px 0 0 6px; }
+  .tier-cell:last-child  { border-radius: 0 6px 6px 0; }
+  .tier-fresh  { background: #e8f5e9; border-color: #43a047; }
+  .tier-recent { background: #fff8e1; border-color: #ffa000; }
+  .tier-stale  { background: #fce4ec; border-color: #e53935; }
+  .tier-name  { font-weight: 700; font-size: 13px; margin-bottom: 3px; }
+  .tier-range { font-size: 11px; color: #666; margin-bottom: 6px; }
+  .tier-wts   { font-size: 11px; }
+
+  /* ── Ambient matrix ── */
+  .amb-grid {
+    display: grid; grid-template-columns: 1fr 1fr 1fr;
+    gap: 1px; background: #e0e0e0; border: 1px solid #e0e0e0;
+    border-radius: 6px; overflow: hidden; font-size: 12px; margin: 12px 0;
+  }
+  .amb-cell { background: #fff; padding: 8px 10px; }
+  .amb-header { background: #f5f5f5; font-weight: 700; font-size: 11px; color: #555; }
+  .amb-pos { background: #e8f5e9; }
+  .amb-neg { background: #fde8e8; }
+  .amb-neu { background: #fff8e1; }
+  .amb-score { font-weight: 700; font-size: 13px; float: right; }
+  .score-pos { color: #2e7d32; }
+  .score-neg { color: #c62828; }
+  .score-neu { color: #e65100; }
+
+  /* ── State machine ── */
+  .state-row { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0; }
+  .state-pill {
+    padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600;
+    border: 1.5px solid;
+  }
+  .sp-grey   { background: #f5f5f5;  border-color: #bbb;    color: #555; }
+  .sp-blue   { background: #e3f2fd;  border-color: #1a73e8; color: #1a1a2e; }
+  .sp-orange { background: #fff3e0;  border-color: #ffa000; color: #e65100; }
+  .sp-red    { background: #fde8e8;  border-color: #e53935; color: #c62828; }
+  .sp-green  { background: #e8f5e9;  border-color: #43a047; color: #2e7d32; }
+  .sp-purple { background: #f3e5f5;  border-color: #8e24aa; color: #6a1b9a; }
+
+  .state-desc { font-size: 12px; color: #555; }
+  .state-table { width: 100%; border-collapse: collapse; font-size: 12px; margin: 12px 0; }
+  .state-table th { background: #f5f5f5; text-align: left; padding: 7px 10px; font-weight: 700; border: 1px solid #e0e0e0; font-size: 11px; }
+  .state-table td { padding: 7px 10px; border: 1px solid #e0e0e0; vertical-align: top; }
+  .state-table tr:nth-child(even) td { background: #fafafa; }
+
+  /* footer */
+  .doc-footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid #e0e0e0; font-size: 11px; color: #aaa; text-align: center; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <h1>IrTrace — Smart Event Decision Gate</h1>
+  <p class="subtitle">Interactive algorithm flow reference · ESP32-C5 ADR Firmware · June 2025</p>
+
+  <div class="safety-rule">
+    <strong>Core Safety Rule:</strong> The device must reduce AC load, or do nothing.
+    It must <strong>NEVER</strong> accidentally increase AC load.
+    When in doubt — skip the event, do not fire IR.
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <!-- MAIN GRID: flowchart LEFT, scenarios RIGHT                 -->
+  <!-- ══════════════════════════════════════════════════════════ -->
+  <div class="main-grid">
+
+    <!-- LEFT: flowchart -->
+    <div class="flowchart">
+      <div class="flow-label">Decision Flow — _evaluateAndExecuteEvent()</div>
+
+      <div class="connector">
+
+        <!-- START -->
+        <div id="n-start" class="node node-start">Event window open &amp; onSent = false</div>
+
+        <div class="arrow">
+          <div id="a-start-mode" class="arrow-line"></div>
+          <div class="arrow-head"></div>
+        </div>
+
+        <!-- SIMPLE/SMART gate -->
+        <div id="n-modecheck" class="node node-decision">gEventMode == EVENT_SMART?</div>
+
+        <!-- Branch: NO → simple path | YES → smart path -->
+        <div style="display:flex; width:100%; margin-top:0;">
+
+          <!-- NO arm (left) -->
+          <div style="flex:1; display:flex; flex-direction:column; align-items:center;">
+            <div style="display:flex; align-items:center; height:20px;">
+              <div id="a-mode-no-h" class="branch-line-h" style="width:50%; height:2px;"></div>
+              <div style="width:2px; height:20px; background:#ccc;"></div>
+            </div>
+            <div class="arrow-label no">NO</div>
+            <div style="width:2px; height:10px; background:#ccc;"></div>
+            <div id="n-simple" class="node node-accept" style="width:90%; font-size:12px;">Fire IR immediately<br><small style="font-weight:400">(EVENT_SIMPLE — legacy path)</small></div>
+          </div>
+
+          <!-- YES arm (right) -->
+          <div style="flex:1; display:flex; flex-direction:column; align-items:center;">
+            <div style="display:flex; align-items:center; height:20px;">
+              <div style="width:2px; height:20px; background:#ccc;"></div>
+              <div id="a-mode-yes-h" class="branch-line-h" style="width:50%; height:2px;"></div>
+            </div>
+            <div class="arrow-label yes">YES</div>
+            <div id="a-mode-yes-v" class="arrow-line" style="height:10px;"></div>
+            <!-- Smart path continues below -->
+          </div>
+
+        </div>
+
+        <!-- Hard-blocked check -->
+        <div id="a-hblk-v" class="arrow-line"></div>
+        <div class="arrow-head"></div>
+        <div id="n-hblk" class="node node-decision">currentEvent.hardBlocked?</div>
+
+        <div style="display:flex; width:100%; margin-top:0;">
+          <!-- YES → permanent block -->
+          <div style="flex:1; display:flex; flex-direction:column; align-items:center;">
+            <div style="display:flex; align-items:center; height:20px;">
+              <div id="a-hblk-yes-h" class="branch-line-h" style="width:50%; height:2px;"></div>
+              <div style="width:2px; height:20px; background:#ccc;"></div>
+            </div>
+            <div class="arrow-label yes">YES</div>
+            <div style="width:2px; height:10px; background:#ccc;"></div>
+            <div id="n-hblk-out" class="node node-block" style="width:90%; font-size:12px;">Return false<br><small style="font-weight:400">No retry ever</small></div>
+          </div>
+          <!-- NO arm -->
+          <div style="flex:1; display:flex; flex-direction:column; align-items:center;">
+            <div style="display:flex; align-items:center; height:20px;">
+              <div style="width:2px; height:20px; background:#ccc;"></div>
+              <div id="a-hblk-no-h" class="branch-line-h" style="width:50%; height:2px;"></div>
+            </div>
+            <div class="arrow-label no">NO</div>
+            <div id="a-hblk-no-v" class="arrow-line" style="height:10px;"></div>
+          </div>
+        </div>
+
+        <!-- Skipped check -->
+        <div id="a-skip-v" class="arrow-line"></div>
+        <div class="arrow-head"></div>
+        <div id="n-skip" class="node node-decision">skipped AND irCount unchanged?</div>
+
+        <div style="display:flex; width:100%; margin-top:0;">
+          <!-- YES → tentative skip -->
+          <div style="flex:1; display:flex; flex-direction:column; align-items:center;">
+            <div style="display:flex; align-items:center; height:20px;">
+              <div id="a-skip-yes-h" class="branch-line-h" style="width:50%; height:2px;"></div>
+              <div style="width:2px; height:20px; background:#ccc;"></div>
+            </div>
+            <div class="arrow-label yes">YES</div>
+            <div style="width:2px; height:10px; background:#ccc;"></div>
+            <div id="n-skip-out" class="node node-skip" style="width:90%; font-size:12px;">Return false<br><small style="font-weight:400">Wait for new IR</small></div>
+          </div>
+          <!-- NO arm -->
+          <div style="flex:1; display:flex; flex-direction:column; align-items:center;">
+            <div style="display:flex; align-items:center; height:20px;">
+              <div style="width:2px; height:20px; background:#ccc;"></div>
+              <div id="a-skip-no-h" class="branch-line-h" style="width:50%; height:2px;"></div>
+            </div>
+            <div class="arrow-label no">NO</div>
+            <div id="a-skip-no-v" class="arrow-line" style="height:10px;"></div>
+          </div>
+        </div>
+
+        <!-- Enter decision function -->
+        <div id="a-enter-dec" class="arrow-line"></div>
+        <div class="arrow-head"></div>
+        <div id="n-dec-entry" class="node node-action">_evaluateEventDecision(now)</div>
+
+        <!-- IR freshness -->
+        <div id="a-freshness" class="arrow-line"></div>
+        <div class="arrow-head"></div>
+        <div id="n-freshness" class="node node-layer">Compute IR Freshness Tier → irW / ambW</div>
+        <div class="inline-note">
+          Fresh &lt;5min → <span class="weight-pill wp-ir">irW 70</span><span class="weight-pill wp-amb">ambW 30</span> &nbsp;|&nbsp;
+          Recent 5–30min → <span class="weight-pill wp-ir">irW 50</span><span class="weight-pill wp-amb">ambW 50</span> &nbsp;|&nbsp;
+          Stale →<span class="weight-pill wp-ir">irW 30</span><span class="weight-pill wp-amb">ambW 70</span>
+        </div>
+
+        <!-- Layer 1 -->
+        <div id="a-l1" class="arrow-line"></div>
+        <div class="arrow-head"></div>
+        <div class="node node-layer">Layer 1 — Hard Blocks</div>
+
+        <div style="display:flex; width:100%; gap:4px; margin:8px 0;">
+          <div id="n-hb1" class="node node-block" style="flex:1; font-size:11px; padding:7px 6px;">
+            Fresh + OFF<br><small style="font-weight:400; color:#888">reject_recent_off</small>
+          </div>
+          <div id="n-hb2" class="node node-block" style="flex:1; font-size:11px; padding:7px 6px;">
+            Fresh ON temp ≥ SP<br><small style="font-weight:400; color:#888">reject_fresh_ir_above_sp</small>
+          </div>
+          <div id="n-hb3" class="node node-block" style="flex:1; font-size:11px; padding:7px 6px;">
+            mode = heat<br><small style="font-weight:400; color:#888">reject_heating_mode</small>
+          </div>
+        </div>
+        <div class="inline-note">Any match → score = -100, hardBlocked = true, return false</div>
+
+        <!-- Layer 2 -->
+        <div id="a-l2" class="arrow-line"></div>
+        <div class="arrow-head"></div>
+        <div class="node node-layer">Layer 2 — Fast Accepts</div>
+
+        <div style="display:flex; width:100%; gap:4px; margin:8px 0;">
+          <div id="n-fa1" class="node node-accept" style="flex:1; font-size:11px; padding:7px 6px;">
+            Fresh ON temp &lt; SP<br><small style="font-weight:400; color:#888">accept_load_reduction_confirmed</small>
+          </div>
+          <div id="n-fa2" class="node node-accept" style="flex:1; font-size:11px; padding:7px 6px;">
+            Ambient &lt; SP − 1°C<br><small style="font-weight:400; color:#888">accept_ambient_target_met</small>
+          </div>
+        </div>
+        <div class="inline-note">Any match → return true immediately (bypass scorer)</div>
+
+        <!-- Layer 3 -->
+        <div id="a-l3" class="arrow-line"></div>
+        <div class="arrow-head"></div>
+        <div class="node node-layer">Layer 3 — Weighted Score</div>
+        <div class="inline-note" style="margin:4px 0 6px;">
+          score = (irScore × irW + ambScore × ambW) / 100
+        </div>
+
+        <div style="display:flex; width:100%; gap:6px; margin:8px 0;">
+          <div class="node" style="flex:1; background:#e3f2fd; border:1px solid #90caf9; font-size:11px; padding:8px 6px;">
+            <div style="font-weight:700; margin-bottom:4px; color:#1565c0;">IR Score</div>
+            <div>OFF → <strong>-80</strong></div>
+            <div>ON &amp; temp ≥ SP → <strong>-80</strong></div>
+            <div>ON &amp; temp &lt; SP → <strong>+80</strong></div>
+            <div style="color:#888">unknown → 0</div>
+          </div>
+          <div class="node" style="flex:1; background:#f3e5f5; border:1px solid #ce93d8; font-size:11px; padding:8px 6px;">
+            <div style="font-weight:700; margin-bottom:4px; color:#6a1b9a;">Ambient Score</div>
+            <div>Above SP + falling fast → <strong>+80</strong></div>
+            <div>Above SP + falling slow → <strong>+40</strong></div>
+            <div>Above SP + stable → <strong>-20</strong></div>
+            <div>Above SP + rising fast → <strong>-80</strong></div>
+            <div>Below SP → <strong>+30</strong></div>
+            <div>At SP + falling → <strong>+30</strong></div>
+          </div>
+        </div>
+
+        <!-- Score threshold check -->
+        <div id="a-thresh" class="arrow-line"></div>
+        <div class="arrow-head"></div>
+        <div id="n-thresh" class="node node-decision">score ≥ 20?</div>
+
+        <div style="display:flex; width:100%; margin-top:0;">
+          <div style="flex:1; display:flex; flex-direction:column; align-items:center;">
+            <div style="display:flex; align-items:center; height:20px;">
+              <div id="a-thresh-no-h" class="branch-line-h" style="width:50%; height:2px;"></div>
+              <div style="width:2px; height:20px; background:#ccc;"></div>
+            </div>
+            <div class="arrow-label no">NO</div>
+            <div style="width:2px; height:10px; background:#ccc;"></div>
+            <div id="n-scored-skip" class="node node-skip" style="width:90%; font-size:12px;">
+              score ≤ -100 → hardBlocked<br>
+              else → skipped<br>
+              <small style="font-weight:400">Save NVS, publish MQTT</small>
+            </div>
+          </div>
+          <div style="flex:1; display:flex; flex-direction:column; align-items:center;">
+            <div style="display:flex; align-items:center; height:20px;">
+              <div style="width:2px; height:20px; background:#ccc;"></div>
+              <div id="a-thresh-yes-h" class="branch-line-h" style="width:50%; height:2px;"></div>
+            </div>
+            <div class="arrow-label yes">YES</div>
+            <div id="a-thresh-yes-v" class="arrow-line" style="height:10px;"></div>
+          </div>
+        </div>
+
+        <!-- Layer 4 / Final -->
+        <div id="a-l4" class="arrow-line"></div>
+        <div class="arrow-head"></div>
+        <div id="n-nodata" class="node node-layer">Layer 4 — Default Policy (no data)</div>
+        <div class="inline-note">No IR + no ambient → score = 0 → tentative skip</div>
+
+        <div id="a-final" class="arrow-line"></div>
+        <div class="arrow-head"></div>
+        <div id="n-fire" class="node node-accept" style="font-weight:700;">Fire IR — Transmit Event Setpoint</div>
+
+      </div><!-- /connector -->
+    </div><!-- /flowchart -->
+
+    <!-- RIGHT: scenarios -->
+    <div class="scenarios-panel">
+      <div class="scenarios-title">Click a scenario to trace the path</div>
+
+      <!-- Scenario cards injected by JS -->
+      <div id="scenario-list"></div>
+
+      <!-- Trace box -->
+      <div id="trace-box" class="trace-box"></div>
+
+      <div class="btn-row">
+        <button class="btn btn-play" id="btn-play" onclick="playScenario()" style="display:none;">▶ Step Through</button>
+        <button class="btn" id="btn-reset" onclick="resetAll()" style="display:none;">✕ Clear</button>
+      </div>
+
+      <div style="margin-top:20px; padding-top:16px; border-top:1px solid #eee;">
+        <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#aaa; margin-bottom:8px;">Legend</div>
+        <div style="display:flex; flex-wrap:wrap; gap:6px;">
+          <span class="sc-badge badge-accept">ALLOW</span>
+          <span class="sc-badge badge-block">HARD BLOCK</span>
+          <span class="sc-badge badge-skip">SKIP</span>
+        </div>
+        <div style="font-size:11px; color:#888; margin-top:8px; line-height:1.6;">
+          <strong>HARD BLOCK</strong> — no retry, hardBlocked flag set in NVS<br>
+          <strong>SKIP</strong> — retries when irCount changes (new IR arrives)
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main-grid -->
+
+  <!-- ══ Freshness Tiers ══ -->
+  <div class="section-title">IR Freshness Tiers</div>
+  <div class="tier-row">
+    <div class="tier-cell tier-fresh">
+      <div class="tier-name">Fresh</div>
+      <div class="tier-range">0 – 5 min<br>(0 – 300 s)</div>
+      <div class="tier-wts">
+        <span class="weight-pill wp-ir">IR 70%</span>
+        <span class="weight-pill wp-amb">Amb 30%</span>
+      </div>
+    </div>
+    <div class="tier-cell tier-recent">
+      <div class="tier-name">Recent</div>
+      <div class="tier-range">5 – 30 min<br>(300 – 1800 s)</div>
+      <div class="tier-wts">
+        <span class="weight-pill wp-ir">IR 50%</span>
+        <span class="weight-pill wp-amb">Amb 50%</span>
+      </div>
+    </div>
+    <div class="tier-cell tier-stale">
+      <div class="tier-name">Stale</div>
+      <div class="tier-range">&gt; 30 min or reboot<br>(epochTime = 0)</div>
+      <div class="tier-wts">
+        <span class="weight-pill wp-ir">IR 30%</span>
+        <span class="weight-pill wp-amb">Amb 70%</span>
+      </div>
+    </div>
+  </div>
+  <p style="font-size:12px; color:#666; margin-top:6px;">
+    epochTime is <strong>not saved to NVS</strong> — on every reboot it resets to 0, placing all IR in Stale tier.
+    This is intentional: the device cannot know how long ago the last frame was seen before the reboot.
+  </p>
+
+  <!-- ══ Ambient Score Matrix ══ -->
+  <div class="section-title">Ambient Score Matrix</div>
+  <div class="amb-grid">
+    <div class="amb-cell amb-header">Room vs SP</div>
+    <div class="amb-cell amb-header">Trend</div>
+    <div class="amb-cell amb-header">ambScore</div>
+
+    <div class="amb-cell">Above SP (&gt; SP + 1°C)</div>
+    <div class="amb-cell">TREND_FALLING fast (&gt; 0.5°C/min)</div>
+    <div class="amb-cell amb-pos"><span class="amb-score score-pos">+80</span>AC likely ON &amp; working</div>
+
+    <div class="amb-cell">Above SP</div>
+    <div class="amb-cell">TREND_FALLING slow</div>
+    <div class="amb-cell amb-pos"><span class="amb-score score-pos">+40</span>AC likely ON</div>
+
+    <div class="amb-cell">Above SP</div>
+    <div class="amb-cell">TREND_STABLE</div>
+    <div class="amb-cell amb-neg"><span class="amb-score score-neg">-20</span>AC uncertain</div>
+
+    <div class="amb-cell">Above SP</div>
+    <div class="amb-cell">TREND_RISING fast</div>
+    <div class="amb-cell amb-neg"><span class="amb-score score-neg">-80</span>AC likely OFF</div>
+
+    <div class="amb-cell">Above SP</div>
+    <div class="amb-cell">TREND_RISING slow</div>
+    <div class="amb-cell amb-neg"><span class="amb-score score-neg">-50</span>AC likely OFF</div>
+
+    <div class="amb-cell">Below SP (≤ SP − 1°C)</div>
+    <div class="amb-cell">any</div>
+    <div class="amb-cell amb-pos"><span class="amb-score score-pos">+30</span>Target may be met</div>
+
+    <div class="amb-cell">At SP (±1°C)</div>
+    <div class="amb-cell">TREND_FALLING</div>
+    <div class="amb-cell amb-pos"><span class="amb-score score-pos">+30</span>Good direction</div>
+
+    <div class="amb-cell">At SP (±1°C)</div>
+    <div class="amb-cell">TREND_RISING</div>
+    <div class="amb-cell amb-neg"><span class="amb-score score-neg">-20</span>Wrong direction</div>
+
+    <div class="amb-cell">At SP (±1°C)</div>
+    <div class="amb-cell">TREND_STABLE</div>
+    <div class="amb-cell amb-neu"><span class="amb-score score-neu">+10</span>Neutral</div>
+  </div>
+
+  <!-- ══ Event Lifecycle States ══ -->
+  <div class="section-title">Event Lifecycle States</div>
+  <table class="state-table">
+    <tr>
+      <th>State</th><th>Flag Condition</th><th>MQTT Status</th><th>Retry?</th>
+    </tr>
+    <tr>
+      <td><span class="state-pill sp-grey">not_started</span></td>
+      <td>now &lt; startEpoch</td><td>not_started</td><td>—</td>
+    </tr>
+    <tr>
+      <td><span class="state-pill sp-blue">ongoing</span></td>
+      <td>onSent = true, window open</td><td>ongoing + decision JSON</td><td>—</td>
+    </tr>
+    <tr>
+      <td><span class="state-pill sp-orange">skipped</span></td>
+      <td>skipped = true, irCount unchanged</td><td>skipped</td><td>Yes — when irCount changes</td>
+    </tr>
+    <tr>
+      <td><span class="state-pill sp-red">blocked</span></td>
+      <td>hardBlocked = true</td><td>blocked</td><td>No — permanent</td>
+    </tr>
+    <tr>
+      <td><span class="state-pill sp-grey">expired</span></td>
+      <td>endEpoch reached, onSent = false</td><td>expired</td><td>—</td>
+    </tr>
+    <tr>
+      <td><span class="state-pill sp-green">completed</span></td>
+      <td>endEpoch reached, onSent = true, endActed = true</td><td>completed</td><td>—</td>
+    </tr>
+    <tr>
+      <td><span class="state-pill sp-purple">overwritten</span></td>
+      <td>new event replaced this one</td><td>overwritten</td><td>—</td>
+    </tr>
+  </table>
+
+  <div class="doc-footer">IrTrace ADR Firmware · Smart Event Decision Gate · v1.0 · June 2025</div>
+
+</div><!-- /page -->
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════
+// Scenario definitions
+// path: list of node IDs to highlight in sequence
+// ═══════════════════════════════════════════════════════════════════════
+const scenarios = [
+  {
+    title: "User turned AC OFF 2 min ago",
+    desc: "Fresh IR received: power = OFF. Event SP = 26°C.",
+    outcome: "block",
+    trace: [
+      "Event window opens, onSent = false",
+      "gEventMode = SMART → enter gate",
+      "hardBlocked? NO | skipped? NO → call _evaluateEventDecision()",
+      "epochTime age = 2 min → tier: FRESH (irW=70, ambW=30)",
+      "LAYER 1 check: Fresh + power == OFF",
+      "→ MATCH: score = -100, reason = reject_recent_off",
+      "score ≤ -100 → hardBlocked = true, saved to NVS",
+      "MQTT: status = blocked | Return false — no IR transmitted"
+    ],
+    path: ["n-start","n-modecheck","n-hblk","n-skip","n-dec-entry","n-freshness","n-hb1"]
+  },
+  {
+    title: "AC at 29°C, event SP = 26°C (fresh IR)",
+    desc: "Fresh IR: power = ON, temp = 29°C. SP=26 < 29 → would increase load.",
+    outcome: "block",
+    trace: [
+      "Event window opens, onSent = false",
+      "gEventMode = SMART → enter gate",
+      "hardBlocked? NO | skipped? NO → call _evaluateEventDecision()",
+      "epochTime age = 3 min → tier: FRESH (irW=70, ambW=30)",
+      "LAYER 1 HB1: Fresh + OFF? NO",
+      "LAYER 1 HB2: Fresh + ON + temp(29) ≥ SP(26)? YES",
+      "→ MATCH: score = -100, reason = reject_fresh_ir_above_event_setpoint",
+      "hardBlocked = true, saved to NVS",
+      "MQTT: status = blocked | Return false — no IR transmitted"
+    ],
+    path: ["n-start","n-modecheck","n-hblk","n-skip","n-dec-entry","n-freshness","n-hb2"]
+  },
+  {
+    title: "AC at 22°C, event SP = 26°C (fresh IR)",
+    desc: "Fresh IR: power = ON, temp = 22°C. SP=26 > 22 → sending SP raises setpoint, reduces load.",
+    outcome: "accept",
+    trace: [
+      "Event window opens, onSent = false",
+      "gEventMode = SMART → enter gate",
+      "hardBlocked? NO | skipped? NO → call _evaluateEventDecision()",
+      "epochTime age = 1 min → tier: FRESH (irW=70, ambW=30)",
+      "LAYER 1: no hard blocks match",
+      "LAYER 2 FA1: Fresh + ON + temp(22) < SP(26)? YES",
+      "→ FAST ACCEPT: score = +100, reason = accept_load_reduction_confirmed",
+      "Return true — FIRE IR"
+    ],
+    path: ["n-start","n-modecheck","n-hblk","n-skip","n-dec-entry","n-freshness","n-fa1","n-fire"]
+  },
+  {
+    title: "Room at 23°C, event SP = 26°C",
+    desc: "Any IR freshness. Ambient = 23°C, which is below SP − 1°C = 25°C.",
+    outcome: "accept",
+    trace: [
+      "Event window opens, onSent = false",
+      "gEventMode = SMART → enter gate",
+      "hardBlocked? NO | skipped? NO → call _evaluateEventDecision()",
+      "No fresh IR — tier: STALE (irW=30, ambW=70)",
+      "LAYER 1: no hard blocks match",
+      "LAYER 2 FA2: ambient(23) < SP(26) − 1.0°C = 25°C? YES",
+      "→ FAST ACCEPT: score = +90, reason = accept_ambient_target_already_met",
+      "ADR target naturally met — Return true — FIRE IR"
+    ],
+    path: ["n-start","n-modecheck","n-hblk","n-skip","n-dec-entry","n-freshness","n-fa2","n-fire"]
+  },
+  {
+    title: "AC in heating mode",
+    desc: "Ac_Remote.mode = heat. Load direction is inverted — sending cool SP is unsafe.",
+    outcome: "block",
+    trace: [
+      "Event window opens, onSent = false",
+      "gEventMode = SMART → enter gate",
+      "hardBlocked? NO | skipped? NO → call _evaluateEventDecision()",
+      "Compute IR freshness tier",
+      "LAYER 1 HB1: OFF? NO | HB2: temp ≥ SP? NO",
+      "LAYER 1 HB3: mode == heat? YES",
+      "→ MATCH: score = -100, reason = reject_heating_mode_unsupported",
+      "hardBlocked = true, saved to NVS",
+      "MQTT: status = blocked | Return false"
+    ],
+    path: ["n-start","n-modecheck","n-hblk","n-skip","n-dec-entry","n-freshness","n-hb3"]
+  },
+  {
+    title: "No IR ever, room rising slowly",
+    desc: "Device just deployed. No IR decoded (irValid=false). envBuffer has < 2 samples.",
+    outcome: "skip",
+    trace: [
+      "Event window opens, onSent = false",
+      "gEventMode = SMART → enter gate",
+      "hardBlocked? NO | skipped? NO → call _evaluateEventDecision()",
+      "epochTime = 0 (no IR ever) → irValid = false, irW = 0, ambW = 100",
+      "LAYER 1: no match (irValid = false)",
+      "LAYER 2: ambient not valid (< 2 samples)",
+      "LAYER 3: irValid = false, amb.valid = false",
+      "LAYER 4: no data at all → score = 0, reason = reject_no_data_default_policy",
+      "score > -100 → skipped = true, preEventIrCount snapshot saved",
+      "MQTT: status = skipped | Retries when irCount changes"
+    ],
+    path: ["n-start","n-modecheck","n-hblk","n-skip","n-dec-entry","n-freshness","n-nodata","n-scored-skip"]
+  },
+  {
+    title: "Stale IR (ON@28°C), room 30°C falling fast",
+    desc: "IR 45 min old. Room 30°C, falling at 0.8°C/min. SP = 26°C.",
+    outcome: "accept",
+    trace: [
+      "Event window opens, onSent = false",
+      "gEventMode = SMART → enter gate",
+      "hardBlocked? NO | skipped? NO → call _evaluateEventDecision()",
+      "epochTime age = 45 min → tier: STALE (irW=30, ambW=70)",
+      "LAYER 1: Fresh checks skip (not fresh). mode != heat.",
+      "LAYER 2: ambient(30) < SP(26)-1? NO. Fresh IR? NO.",
+      "LAYER 3: irScore = +80 (ON, temp 28 > SP 26? No, 28>26 so temp≥SP → irScore = -80)",
+      "  ambScore: room(30) > SP(26)+1 → above, trend FALLING fast → +80",
+      "  score = (-80×30 + 80×70) / 100 = (-2400+5600)/100 = +32",
+      "score(32) ≥ threshold(20) → ALLOW",
+      "Return true — FIRE IR"
+    ],
+    path: ["n-start","n-modecheck","n-hblk","n-skip","n-dec-entry","n-freshness","n-thresh","n-fire"]
+  },
+  {
+    title: "EVENT_SIMPLE mode",
+    desc: "gEventMode = SIMPLE. Gate is bypassed entirely.",
+    outcome: "accept",
+    trace: [
+      "Event window opens, onSent = false",
+      "gEventMode = SIMPLE → gate bypassed",
+      "Legacy path: Fire IR immediately",
+      "No decision evaluation performed"
+    ],
+    path: ["n-start","n-modecheck","n-simple"]
+  }
+];
+
+// ═══════════════════════════════════════════════════════════════════════
+// Render scenario cards
+// ═══════════════════════════════════════════════════════════════════════
+const list = document.getElementById('scenario-list');
+scenarios.forEach((s, i) => {
+  const div = document.createElement('div');
+  div.className = 'scenario-card';
+  div.id = 'sc-' + i;
+  const badgeClass = s.outcome === 'block' ? 'badge-block'
+                   : s.outcome === 'skip'  ? 'badge-skip'
+                   : 'badge-accept';
+  const badgeText  = s.outcome === 'block' ? 'HARD BLOCK'
+                   : s.outcome === 'skip'  ? 'SKIP'
+                   : 'ALLOW';
+  div.innerHTML = `
+    <div class="sc-title">${s.title}</div>
+    <div class="sc-desc">${s.desc}</div>
+    <span class="sc-badge ${badgeClass}">${badgeText}</span>
+  `;
+  div.onclick = () => selectScenario(i);
+  list.appendChild(div);
+});
+
+// ═══════════════════════════════════════════════════════════════════════
+// State
+// ═══════════════════════════════════════════════════════════════════════
+let activeIdx = null;
+let stepIdx   = 0;
+let playing   = false;
+let timer     = null;
+
+function selectScenario(i) {
+  resetAll();
+  activeIdx = i;
+  document.getElementById('sc-' + i).classList.add('active');
+  document.getElementById('btn-play').style.display  = '';
+  document.getElementById('btn-reset').style.display = '';
+  renderTrace(i, -1);
+}
+
+function renderTrace(i, upTo) {
+  const s = scenarios[i];
+  const box = document.getElementById('trace-box');
+  box.classList.add('visible');
+  box.innerHTML = s.trace.map((t, j) => {
+    const hl = (upTo < 0) ? '' : (j <= upTo ? ' hl' : '');
+    return `<div class="trace-step${hl}">${t}</div>`;
+  }).join('');
+}
+
+function highlightNodes(nodeIds) {
+  // clear all
+  document.querySelectorAll('.node').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.arrow-line, .arrow-head, .branch-line-h').forEach(a => a.classList.remove('active'));
+  // apply
+  nodeIds.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('active');
+  });
+}
+
+function playScenario() {
+  if (activeIdx === null) return;
+  const s = scenarios[activeIdx];
+  stepIdx = 0;
+  playing = true;
+  document.getElementById('btn-play').disabled = true;
+
+  function step() {
+    if (stepIdx >= s.path.length) {
+      playing = false;
+      document.getElementById('btn-play').disabled = false;
+      document.getElementById('btn-play').textContent = '↺ Replay';
+      return;
+    }
+    highlightNodes(s.path.slice(0, stepIdx + 1));
+    // map node steps to trace steps
+    const traceUp = Math.floor((stepIdx / s.path.length) * s.trace.length);
+    renderTrace(activeIdx, traceUp);
+    // scroll highlighted node into view
+    const el = document.getElementById(s.path[stepIdx]);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    stepIdx++;
+    timer = setTimeout(step, 700);
+  }
+  step();
+}
+
+function resetAll() {
+  clearTimeout(timer);
+  playing = false;
+  stepIdx = 0;
+  activeIdx = null;
+  document.querySelectorAll('.scenario-card').forEach(c => c.classList.remove('active'));
+  document.querySelectorAll('.node').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.arrow-line, .arrow-head, .branch-line-h').forEach(a => a.classList.remove('active'));
+  document.getElementById('trace-box').classList.remove('visible');
+  document.getElementById('trace-box').innerHTML = '';
+  document.getElementById('btn-play').style.display  = 'none';
+  document.getElementById('btn-reset').style.display = 'none';
+  document.getElementById('btn-play').textContent = '▶ Step Through';
+  document.getElementById('btn-play').disabled = false;
+}
+</script>
+</body>
+</html>
